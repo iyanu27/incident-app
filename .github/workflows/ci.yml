@@ -39,6 +39,9 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+          # The Anthropic SDK's docstrings contain a placeholder that the GCP service-account
+          # secret rule mistakes for a key. Our own code (/app/src) is still secret-scanned.
+          skip-dirs: /app/.venv/lib/python3.13/site-packages/anthropic
 
   # Whole stack, offline analyzer (no API key, no cost): break the service, expect a postmortem.
   e2e:
