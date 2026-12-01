@@ -1,0 +1,59 @@
+# Local stack: a payments API you can break, the observability tools that watch it, and the
+# copilot that answers the alerts. See README "Run it locally".
+name: incident-copilot
+
+services:
+  copilot:
+    build: .
+    ports: ["${COPILOT_PORT:-8085}:8080"]
+    environment:
+      ANALYZER: ${ANALYZER:-claude}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
+      CLAUDE_EFFORT: ${CLAUDE_EFFORT:-medium}
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-local-demo-secret}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPOS: ${GITHUB_REPOS:-}
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      SLACK_CHANNEL: ${SLACK_CHANNEL:-}
+    volumes:
+      - ./postmortems:/data/postmortems
+
+  payments-api:
+    build: demo/payments-api
+    ports: ["8000:8000"]
+    environment:
+      LOKI_URL: http://loki:3100
+
+  loadgen:
+    build: demo/payments-api
+    command: ["python", "loadgen.py"]
+    depends_on: [payments-api]
+
+  prometheus:
+    image: prom/prometheus:v3.4.1
+    ports: ["9090:9090"]
+    volumes:
+      - ./demo/config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./demo/config/alerts.yml:/etc/prometheus/alerts.yml:ro
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    ports: ["9093:9093"]
+    volumes:
+      - ./demo/config/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  loki:
+    image: grafana/loki:3.5.1
+    ports: ["3100:3100"]
+
+  grafana:
+    image: grafana/grafana:12.0.2
+    ports: ["3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./demo/config/grafana-datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro

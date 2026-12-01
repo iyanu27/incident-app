@@ -1,0 +1,71 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Unit tests
+        run: uv run pytest -q
+
+  image:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t incident-copilot:ci .
+      - name: Scan (fail on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: incident-copilot:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  # Whole stack, offline analyzer (no API key, no cost): break the service, expect a postmortem.
+  e2e:
+    runs-on: ubuntu-latest
+    needs: test
+    env:
+      ANALYZER: offline
+    steps:
+      - uses: actions/checkout@v7
+      - name: Writable postmortem dir for the non-root container
+        run: mkdir -p postmortems && chmod 777 postmortems
+      - run: docker compose up -d --build --wait --wait-timeout 180 copilot payments-api prometheus alertmanager loki
+      - run: docker compose up -d loadgen
+      - name: Break payments-api
+        run: sleep 20 && ./demo/break-payments.sh db_pool
+      - name: Wait for the copilot to answer the alert
+        run: |
+          for _ in $(seq 1 36); do
+            if ls postmortems/*higherrorrate* >/dev/null 2>&1; then
+              cat postmortems/*higherrorrate*
+              grep -q "tune connection pool" postmortems/*higherrorrate*
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "no postmortem after 3 minutes" >&2
+          exit 1
+      - name: Logs
+        if: always()
+        run: docker compose logs copilot alertmanager | tail -200

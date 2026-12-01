@@ -1,0 +1,28 @@
+groups:
+  - name: payments-api
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum by (service) (rate(http_requests_total{service="payments-api",status=~"5.."}[1m]))
+            /
+          sum by (service) (rate(http_requests_total{service="payments-api"}[1m]))
+            > 0.05
+        for: 30s
+        labels:
+          severity: critical
+          team: payments
+        annotations:
+          summary: "payments-api: more than 5% of requests are failing"
+          runbook_url: "https://example.com/runbooks/payments-api#high-error-rate"
+
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum by (service, le) (
+            rate(http_request_duration_seconds_bucket{service="payments-api"}[1m])
+          )) > 1
+        for: 30s
+        labels:
+          severity: warning
+          team: payments
+        annotations:
+          summary: "payments-api: p95 latency above 1s"

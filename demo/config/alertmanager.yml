@@ -1,0 +1,12 @@
+route:
+  receiver: incident-copilot
+  group_by: [alertname, service]
+  group_wait: 5s
+  group_interval: 1m
+  repeat_interval: 1h
+
+receivers:
+  - name: incident-copilot
+    webhook_configs:
+      - url: http://copilot:8080/webhooks/alertmanager
+        send_resolved: true

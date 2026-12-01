@@ -1,0 +1,20 @@
+{
+  "version": "4",
+  "status": "firing",
+  "receiver": "incident-copilot",
+  "groupLabels": {"alertname": "HighErrorRate", "service": "payments-api"},
+  "commonLabels": {"alertname": "HighErrorRate", "service": "payments-api", "severity": "critical"},
+  "commonAnnotations": {"summary": "payments-api: more than 5% of requests are failing"},
+  "externalURL": "http://alertmanager:9093",
+  "alerts": [
+    {
+      "status": "firing",
+      "labels": {"alertname": "HighErrorRate", "service": "payments-api", "severity": "critical", "team": "payments"},
+      "annotations": {"summary": "payments-api: more than 5% of requests are failing"},
+      "startsAt": "2026-12-01T16:00:38Z",
+      "endsAt": "0001-01-01T00:00:00Z",
+      "generatorURL": "http://prometheus:9090/graph?g0.expr=sum+by+%28service%29+%28rate%28http_requests_total%7Bservice%3D%22payments-api%22%2Cstatus%3D~%225..%22%7D%5B1m%5D%29%29+%2F+sum+by+%28service%29+%28rate%28http_requests_total%7Bservice%3D%22payments-api%22%7D%5B1m%5D%29%29+%3E+0.05&g0.tab=1",
+      "fingerprint": "7b1f3c2a9d0e4f56"
+    }
+  ]
+}
