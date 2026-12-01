@@ -128,4 +128,3 @@ async def test_missing_credentials_becomes_analysis_error(context):
     analyzer = ClaudeAnalyzer(client=fake_client(FakeMessages(error=error)))
     with pytest.raises(AnalysisError, match="ANTHROPIC_API_KEY"):
         await analyzer.analyze(context)
-
